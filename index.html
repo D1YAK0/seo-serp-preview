@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>seo-serp-preview — See your page before Google does</title>
+<meta name="description" content="See how your page looks in Google search results and on X, Facebook and LinkedIn before you publish. Free, no server, runs entirely in your browser.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  :root {
+    --accent: #2563eb; --accent-soft: #3b82f6; --accent-grad: linear-gradient(180deg, #3b82f6, #1d4ed8);
+    --ok: #15803d; --ok-bg: rgba(21,128,61,.12);
+    --bad: #b91c1c; --bad-bg: rgba(185,28,28,.12);
+    --warn: #b45309; --warn-bg: rgba(180,83,9,.13);
+    --info: #1d4ed8; --info-bg: rgba(29,78,216,.12);
+  }
+  [data-theme="light"] {
+    --text: #1e293b; --muted: #5b6b7d; --faint: #8a97a8;
+    --card: rgba(255,255,255,.55); --card-border: rgba(255,255,255,.8);
+    --field: rgba(255,255,255,.62); --field-border: rgba(255,255,255,.9);
+    --row: rgba(255,255,255,.45); --row-alt: rgba(255,255,255,.22);
+    --shadow: 0 10px 34px rgba(70,76,86,.14), inset 0 1px 0 rgba(255,255,255,.8);
+    --page-bg:
+      radial-gradient(1100px 520px at 18% -8%, rgba(255,255,255,.95), rgba(255,255,255,0) 60%),
+      radial-gradient(900px 520px at 92% 6%, rgba(59,130,246,.28), rgba(59,130,246,0) 60%),
+      linear-gradient(155deg, #f2f5f9 0%, #dde4ee 48%, #c6cfdd 100%);
+  }
+  [data-theme="dark"] {
+    --text: #e6edf5; --muted: #9fb0c2; --faint: #6d7f92;
+    --card: rgba(24,34,48,.62); --card-border: rgba(255,255,255,.09);
+    --field: rgba(10,18,30,.55); --field-border: rgba(255,255,255,.12);
+    --row: rgba(255,255,255,.05); --row-alt: rgba(255,255,255,.02);
+    --shadow: 0 10px 34px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.07);
+    --page-bg:
+      radial-gradient(1100px 520px at 18% -8%, rgba(59,130,246,.16), rgba(59,130,246,0) 60%),
+      radial-gradient(900px 520px at 92% 6%, rgba(59,130,246,.12), rgba(59,130,246,0) 60%),
+      linear-gradient(155deg, #0f172a 0%, #0b1220 48%, #070c16 100%);
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--text); line-height: 1.55; min-height: 100vh;
+    background: var(--page-bg); background-attachment: fixed;
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  header { text-align: center; margin: 22px 0 26px; position: relative; }
+  header h1 { font-size: 42px; font-weight: 800; letter-spacing: -0.5px; }
+  header h1 span { color: var(--accent-soft); }
+  header p { color: var(--muted); margin-top: 8px; font-size: 16px; max-width: 640px; margin-left: auto; margin-right: auto; }
+  .theme-btn {
+    position: absolute; top: 0; right: 0; font: inherit; font-size: 13px; font-weight: 700;
+    cursor: pointer; border: 1px solid var(--card-border); border-radius: 999px; padding: 8px 14px;
+    background: var(--card); color: var(--text); box-shadow: var(--shadow);
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow: var(--shadow); border-radius: 24px; padding: 26px; margin-bottom: 20px;
+  }
+  .card h2 { font-size: 20px; margin-bottom: 12px; }
+  .card h2::before {
+    content: ""; display: inline-block; width: 5px; height: 20px;
+    background: var(--accent-soft); border-radius: 3px; vertical-align: -3px; margin-right: 10px;
+  }
+  label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  textarea, input[type="text"], input[type="url"] {
+    width: 100%; border: 1px solid var(--field-border); border-radius: 16px; padding: 13px 14px;
+    font-size: 14px; color: var(--text);
+    background: var(--field); box-shadow: inset 0 2px 8px rgba(70,76,86,.08);
+  }
+  textarea { min-height: 84px; resize: vertical; font-family: inherit; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+  select {
+    width: 100%; border: 1px solid var(--field-border); border-radius: 16px; padding: 13px 14px;
+    font: inherit; font-size: 14px; color: var(--text); background: var(--field);
+  }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .hint code { background: var(--row); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+  .counter { font-size: 13px; font-weight: 700; margin-top: 6px; }
+  .counter.ok { color: var(--ok); }
+  .counter.warn { color: var(--warn); }
+  .counter.bad { color: var(--bad); }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+  button { font: inherit; font-weight: 700; cursor: pointer; border: none; padding: 12px 22px; border-radius: 999px; }
+  .btn-primary { background: var(--accent-grad); color: #fff; box-shadow: 0 4px 14px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--card-border); box-shadow: 0 2px 8px rgba(70,76,86,.08); }
+  .btn-ghost:hover { filter: brightness(1.05); }
+  .file-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .file-row input[type="file"] { font: inherit; font-size: 13px; color: var(--muted); }
+  .og-status { font-size: 14px; margin-top: 10px; padding: 10px 14px; border-radius: 12px; }
+  .og-status.ok { background: var(--ok-bg); color: var(--ok); }
+  .og-status.warn { background: var(--warn-bg); color: var(--warn); }
+  .og-status.bad { background: var(--bad-bg); color: var(--bad); }
+  .og-status.mut { background: var(--row); color: var(--muted); }
+  .og-status strong { font-weight: 800; }
+
+  /* ---------- previews ---------- */
+  .preview-label { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 22px 0 10px; }
+  .preview-label:first-of-type { margin-top: 4px; }
+  .preview-frame { background: #fff; border: 1px solid rgba(0,0,0,.1); border-radius: 16px; overflow: hidden; color: #202124; }
+  [data-theme="dark"] .preview-frame { background: #fff; }
+  .preview-frame .ph { color: #9aa0a6; font-style: italic; }
+
+  /* Google */
+  .g-result { padding: 18px 20px 20px; }
+  .g-result.desktop { max-width: 640px; }
+  .g-result.mobile { max-width: 380px; }
+  .g-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .g-favicon {
+    width: 28px; height: 28px; border-radius: 50%; flex: 0 0 28px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; color: #fff; background: #5f6368;
+  }
+  .g-site { font-size: 14px; color: #202124; line-height: 1.3; }
+  .g-url { font-size: 12px; color: #5f6368; line-height: 1.3; word-break: break-all; }
+  .g-menu { margin-left: auto; color: #5f6368; font-size: 18px; line-height: 1; }
+  .g-title {
+    display: block; font-size: 20px; line-height: 1.3; color: #1a0dab;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none;
+  }
+  .g-title:hover { text-decoration: underline; }
+  .g-result.mobile .g-title { font-size: 18px; }
+  .g-desc {
+    font-size: 14px; line-height: 1.58; color: #4d5156; margin-top: 4px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  /* X / Twitter */
+  .x-card { max-width: 600px; }
+  .x-card .x-img-wrap { position: relative; width: 100%; aspect-ratio: 1200 / 628; background: #e5e7eb; overflow: hidden; }
+  .x-card .x-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .x-card .x-img-wrap .ph { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 14px; }
+  .x-card .x-body { padding: 12px 14px; border-top: 1px solid #e5e7eb; }
+  .x-card .x-title { font-size: 15px; font-weight: 700; color: #0f1419; line-height: 1.35; }
+  .x-card .x-desc { font-size: 15px; color: #536471; line-height: 1.4; margin-top: 2px; }
+  .x-card .x-domain { font-size: 14px; color: #536471; margin-top: 6px; }
+  .x-card.summary { display: flex; }
+  .x-card.summary .x-img-wrap { width: 130px; flex: 0 0 130px; aspect-ratio: 1 / 1; }
+  .x-card.summary .x-body { border-top: none; border-left: 1px solid #e5e7eb; display: flex; flex-direction: column; justify-content: center; }
+
+  /* Facebook */
+  .fb-card { max-width: 600px; }
+  .fb-card .fb-img-wrap { width: 100%; aspect-ratio: 1200 / 630; background: #e5e7eb; overflow: hidden; }
+  .fb-card .fb-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fb-card .fb-img-wrap .ph { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 14px; }
+  .fb-card .fb-body { padding: 12px 14px; background: #f0f2f5; }
+  .fb-card .fb-domain { font-size: 12px; text-transform: uppercase; color: #65676b; letter-spacing: .3px; }
+  .fb-card .fb-title { font-size: 16px; font-weight: 600; color: #050505; line-height: 1.35; margin-top: 2px; }
+  .fb-card .fb-desc { font-size: 14px; color: #65676b; line-height: 1.4; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* LinkedIn */
+  .li-card { max-width: 600px; }
+  .li-card .li-img-wrap { width: 100%; aspect-ratio: 1200 / 627; background: #e5e7eb; overflow: hidden; }
+  .li-card .li-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .li-card .li-img-wrap .ph { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 14px; }
+  .li-card .li-body { padding: 12px 14px; border-top: 1px solid #e5e7eb; }
+  .li-card .li-title { font-size: 14px; font-weight: 600; color: rgba(0,0,0,.9); line-height: 1.4; }
+  .li-card .li-domain { font-size: 12px; color: rgba(0,0,0,.6); margin-top: 2px; }
+
+  .note-card { font-size: 13.5px; color: var(--muted); }
+  .note-card li { margin: 6px 0 6px 18px; }
+  .note-card strong { color: var(--text); }
+  footer { text-align: center; color: var(--faint); font-size: 12.5px; margin-top: 8px; }
+  footer a { color: var(--accent-soft); }
+  @media (max-width: 560px) {
+    header h1 { font-size: 32px; }
+    .card { padding: 20px 16px; }
+    .theme-btn { position: static; margin-top: 12px; }
+    .g-result.desktop { max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>seo-serp-<span>preview</span></h1>
+    <p>See how your page looks in Google search results and on X, Facebook and LinkedIn — before you publish. Runs entirely in your browser.</p>
+    <button class="theme-btn" id="themeBtn" type="button">Dark mode</button>
+  </header>
+
+  <section class="card">
+    <h2>Your page</h2>
+    <label for="titleInput">Page title</label>
+    <input type="text" id="titleInput" placeholder="My page title" spellcheck="false" maxlength="600">
+    <div class="counter ok" id="titleCounter">0 / 60 characters</div>
+    <label for="descInput">Meta description</label>
+    <textarea id="descInput" placeholder="A short description of the page, in one or two sentences." spellcheck="false" maxlength="600"></textarea>
+    <div class="counter ok" id="descCounter">0 / 160 characters</div>
+    <label for="urlInput">Page URL</label>
+    <input type="url" id="urlInput" placeholder="https://example.com/my-page/" spellcheck="false">
+    <label for="siteInput">Site name</label>
+    <input type="text" id="siteInput" placeholder="Example" spellcheck="false">
+    <label for="cardSelect">Twitter card type</label>
+    <select id="cardSelect">
+      <option value="summary_large_image">summary_large_image (large image card)</option>
+      <option value="summary">summary (small square thumbnail)</option>
+    </select>
+    <label for="ogUrlInput">OG image URL</label>
+    <input type="url" id="ogUrlInput" placeholder="https://example.com/og-image.jpg" spellcheck="false">
+    <div class="file-row">
+      <span class="hint" style="margin:0">or upload an image:</span>
+      <input type="file" id="ogFileInput" accept="image/*">
+    </div>
+    <div class="og-status mut" id="ogStatus">No OG image set yet. Recommended size is <strong>1200 × 630</strong> (1.91:1).</div>
+    <div class="btn-row">
+      <button class="btn-primary" id="sampleBtn" type="button">Load sample</button>
+      <button class="btn-ghost" id="clearBtn" type="button">Clear</button>
+    </div>
+  </section>
+
+  <section class="card" id="previewCard">
+    <h2>Live previews</h2>
+
+    <div class="preview-label">Google — desktop</div>
+    <div class="preview-frame">
+      <div class="g-result desktop">
+        <div class="g-head">
+          <span class="g-favicon" id="gFavD">?</span>
+          <div>
+            <div class="g-site" id="gSiteD" dir="auto">Your site name</div>
+            <div class="g-url" id="gUrlD" dir="auto">example.com</div>
+          </div>
+          <span class="g-menu">⋮</span>
+        </div>
+        <a class="g-title" id="gTitleD" dir="auto">Your title will appear here</a>
+        <div class="g-desc" id="gDescD" dir="auto">Your meta description will appear here.</div>
+      </div>
+    </div>
+
+    <div class="preview-label">Google — mobile</div>
+    <div class="preview-frame">
+      <div class="g-result mobile">
+        <div class="g-head">
+          <span class="g-favicon" id="gFavM">?</span>
+          <div>
+            <div class="g-site" id="gSiteM" dir="auto">Your site name</div>
+            <div class="g-url" id="gUrlM" dir="auto">example.com</div>
+          </div>
+          <span class="g-menu">⋮</span>
+        </div>
+        <a class="g-title" id="gTitleM" dir="auto">Your title will appear here</a>
+        <div class="g-desc" id="gDescM" dir="auto">Your meta description will appear here.</div>
+      </div>
+    </div>
+
+    <div class="preview-label">X (Twitter)</div>
+    <div class="preview-frame">
+      <div class="x-card" id="xCard">
+        <div class="x-img-wrap" id="xImgWrap"><span class="ph">No OG image</span></div>
+        <div class="x-body">
+          <div class="x-title" id="xTitle" dir="auto">Your title will appear here</div>
+          <div class="x-desc" id="xDesc" dir="auto">Your meta description will appear here.</div>
+          <div class="x-domain" id="xDomain" dir="auto">example.com</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview-label">Facebook</div>
+    <div class="preview-frame">
+      <div class="fb-card">
+        <div class="fb-img-wrap" id="fbImgWrap"><span class="ph">No OG image</span></div>
+        <div class="fb-body">
+          <div class="fb-domain" id="fbDomain" dir="auto">EXAMPLE.COM</div>
+          <div class="fb-title" id="fbTitle" dir="auto">Your title will appear here</div>
+          <div class="fb-desc" id="fbDesc" dir="auto">Your meta description will appear here.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview-label">LinkedIn</div>
+    <div class="preview-frame">
+      <div class="li-card">
+        <div class="li-img-wrap" id="liImgWrap"><span class="ph">No OG image</span></div>
+        <div class="li-body">
+          <div class="li-title" id="liTitle" dir="auto">Your title will appear here</div>
+          <div class="li-domain" id="liDomain" dir="auto">example.com</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card note-card">
+    <h2>What to know</h2>
+    <ul>
+      <li><strong>These previews are approximations.</strong> Google and each social platform render results their own way and change their layouts over time, so what you see here is a close guide, not a guarantee.</li>
+      <li><strong>Google truncates by pixel width, not by character count.</strong> Titles wider than about 600px on desktop get cut with an ellipsis; the counter warns past ~60 characters, but wide letters (like "W") take more room than narrow ones.</li>
+      <li><strong>OG images work best at 1200 × 630</strong> (ratio 1.91:1). Smaller or differently-shaped images get cropped or shown small.</li>
+      <li><strong>Nothing is uploaded:</strong> everything you type — and any image you upload — stays in your browser.</li>
+    </ul>
+  </section>
+
+  <footer>seo-serp-preview — a tiny zero-dependency tool. <a href="https://github.com/D1YAK0" target="_blank" rel="noopener">D1YAK0</a></footer>
+</div>
+<script>
+(function () {
+'use strict';
+
+/* ---------- helpers ---------- */
+function $(s, el) { return (el || document).querySelector(s); }
+function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
+function setText(el, text, placeholder) {
+  var t = String(text == null ? '' : text);
+  if (t.trim() === '') { el.textContent = placeholder; el.classList.add('ph'); }
+  else { el.textContent = t; el.classList.remove('ph'); }
+}
+
+/* Truncate text to fit a pixel width using canvas measurement (Google cuts
+   titles by width, ~600px on desktop). Binary search for the longest fit. */
+var measureCtx = null;
+function measureWidth(text, font) {
+  if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
+  measureCtx.font = font;
+  return measureCtx.measureText(text).width;
+}
+function truncateToPx(text, maxPx, font) {
+  var t = String(text == null ? '' : text);
+  if (measureWidth(t, font) <= maxPx) return { text: t, truncated: false };
+  var lo = 0, hi = t.length;
+  while (lo < hi) {
+    var mid = Math.floor((lo + hi + 1) / 2);
+    if (measureWidth(t.slice(0, mid) + '…', font) <= maxPx) lo = mid; else hi = mid - 1;
+  }
+  return { text: t.slice(0, Math.max(lo, 0)) + '…', truncated: true };
+}
+
+/* ---------- state ---------- */
+var state = {
+  title: '', desc: '', url: '', site: '',
+  cardType: 'summary_large_image',
+  ogSrc: '', ogWidth: 0, ogHeight: 0, ogOk: false, ogError: false
+};
+var TITLE_LIMIT = 60, DESC_LIMIT = 160;
+var OG_W = 1200, OG_H = 630, OG_RATIO = OG_W / OG_H;
+
+function googleUrlDisplay(raw) {
+  var t = String(raw || '').trim();
+  if (!t) return 'example.com';
+  var u;
+  try { u = new URL(t); } catch (e) {
+    try { u = new URL('https://' + t); } catch (e2) { return t; }
+  }
+  var host = u.hostname.replace(/^www\./, '');
+  var parts = u.pathname.split('/').filter(Boolean).map(function (p) {
+    try { return decodeURIComponent(p); } catch (e) { return p; }
+  });
+  var shown = parts.slice(0, 3);
+  var s = host + (shown.length ? ' › ' + shown.join(' › ') : '');
+  if (parts.length > 3) s += ' › …';
+  return s;
+}
+function domainOf(raw) {
+  var t = String(raw || '').trim();
+  if (!t) return 'example.com';
+  try { return new URL(t).hostname.replace(/^www\./, ''); }
+  catch (e) {
+    try { return new URL('https://' + t).hostname.replace(/^www\./, ''); }
+    catch (e2) { return t; }
+  }
+}
+
+/* ---------- OG image ---------- */
+var probeImg = new Image();
+var ogSeq = 0;
+function setOgStatus(cls, html) {
+  var el = $('#ogStatus');
+  el.className = 'og-status ' + cls;
+  el.innerHTML = html;
+}
+function ogVerdict(w, h) {
+  var ratio = w / h;
+  var ratioOk = Math.abs(ratio - OG_RATIO) / OG_RATIO < 0.02;
+  if (w === OG_W && h === OG_H) return { cls: 'ok', msg: '<strong>' + w + ' × ' + h + '</strong> — perfect, the recommended OG size (1200 × 630).' };
+  if (ratioOk && w >= OG_W) return { cls: 'ok', msg: '<strong>' + w + ' × ' + h + '</strong> — right shape (1.91:1) and large enough.' };
+  if (ratioOk) return { cls: 'warn', msg: '<strong>' + w + ' × ' + h + '</strong> — right shape (1.91:1), but smaller than the recommended 1200 × 630, so it may look soft.' };
+  return { cls: 'warn', msg: '<strong>' + w + ' × ' + h + '</strong> — wrong shape (ratio ' + ratio.toFixed(2) + ':1, recommended 1.91:1). Platforms will crop it; use 1200 × 630.' };
+}
+function checkOgImage(src) {
+  return new Promise(function (resolve) {
+    if (!src) { resolve({ ok: false, error: true, width: 0, height: 0 }); return; }
+    var seq = ++ogSeq;
+    var img = new Image();
+    img.onload = function () {
+      if (seq !== ogSeq) return;
+      resolve({ ok: true, error: false, width: img.naturalWidth, height: img.naturalHeight });
+    };
+    img.onerror = function () {
+      if (seq !== ogSeq) return;
+      resolve({ ok: false, error: true, width: 0, height: 0 });
+    };
+    img.src = src;
+  });
+}
+function applyOgResult(r) {
+  state.ogWidth = r.width; state.ogHeight = r.height;
+  state.ogOk = r.ok; state.ogError = r.error;
+  if (!state.ogSrc) {
+    setOgStatus('mut', 'No OG image set yet. Recommended size is <strong>1200 × 630</strong> (1.91:1).');
+  } else if (r.error) {
+    setOgStatus('bad', '<strong>Could not load that image.</strong> Check the URL or try uploading a file.');
+  } else {
+    var v = ogVerdict(r.width, r.height);
+    setOgStatus(v.cls, v.msg);
+  }
+  renderImages();
+}
+function refreshOgFromUrl() {
+  var src = $('#ogUrlInput').value.trim();
+  state.ogSrc = src;
+  if (!src) { applyOgResult({ ok: false, error: false, width: 0, height: 0 }); return; }
+  checkOgImage(src).then(applyOgResult);
+}
+
+/* ---------- rendering ---------- */
+function renderImages() {
+  var wraps = [$('#xImgWrap'), $('#fbImgWrap'), $('#liImgWrap')];
+  wraps.forEach(function (wrap) {
+    var img = wrap.querySelector('img');
+    var ph = wrap.querySelector('.ph');
+    if (state.ogSrc && !state.ogError) {
+      if (!img) {
+        img = document.createElement('img');
+        img.alt = 'OG preview image';
+        wrap.appendChild(img);
+      }
+      if (img.getAttribute('src') !== state.ogSrc) img.setAttribute('src', state.ogSrc);
+      if (ph) ph.style.display = 'none';
+      img.style.display = 'block';
+    } else {
+      if (img) img.style.display = 'none';
+      if (!ph) {
+        ph = document.createElement('span');
+        ph.className = 'ph';
+        ph.textContent = 'No OG image';
+        wrap.appendChild(ph);
+      }
+      ph.style.display = 'flex';
+    }
+  });
+  $('#xCard').classList.toggle('summary', state.cardType === 'summary');
+}
+
+function renderAll() {
+  state.title = $('#titleInput').value;
+  state.desc = $('#descInput').value;
+  state.url = $('#urlInput').value;
+  state.site = $('#siteInput').value;
+  state.cardType = $('#cardSelect').value;
+
+  /* counters */
+  var tLen = state.title.length, dLen = state.desc.length;
+  var tc = $('#titleCounter'), dc = $('#descCounter');
+  tc.textContent = tLen + ' / ' + TITLE_LIMIT + ' characters' + (tLen > TITLE_LIMIT ? ' — too long, Google will cut it' : '');
+  tc.className = 'counter ' + (tLen > TITLE_LIMIT ? 'bad' : (tLen > 50 ? 'warn' : 'ok'));
+  dc.textContent = dLen + ' / ' + DESC_LIMIT + ' characters' + (dLen > DESC_LIMIT ? ' — too long, Google will cut it' : '');
+  dc.className = 'counter ' + (dLen > DESC_LIMIT ? 'bad' : (dLen > 140 ? 'warn' : 'ok'));
+
+  /* Google titles: truncate by real pixel width */
+  var dTrunc = truncateToPx(state.title, 600, '20px Arial, sans-serif');
+  var mTrunc = truncateToPx(state.title, 340, '18px Arial, sans-serif');
+  var titleD = $('#gTitleD'), titleM = $('#gTitleM');
+  setText(titleD, dTrunc.text || state.title, 'Your title will appear here');
+  setText(titleM, mTrunc.text || state.title, 'Your title will appear here');
+  if (state.title.trim()) { titleD.classList.remove('ph'); titleM.classList.remove('ph'); }
+
+  var siteName = state.site.trim() || 'Your site name';
+  var urlDisp = googleUrlDisplay(state.url);
+  ['D', 'M'].forEach(function (suf) {
+    setText($('#gSite' + suf), siteName, 'Your site name');
+    setText($('#gUrl' + suf), urlDisp, 'example.com');
+    var fav = $('#gFav' + suf);
+    fav.textContent = siteName.charAt(0).toUpperCase();
+  });
+  setText($('#gDescD'), state.desc, 'Your meta description will appear here.');
+  setText($('#gDescM'), state.desc, 'Your meta description will appear here.');
+
+  /* social cards */
+  setText($('#xTitle'), state.title, 'Your title will appear here');
+  setText($('#xDesc'), state.desc, 'Your meta description will appear here.');
+  setText($('#xDomain'), domainOf(state.url), 'example.com');
+  setText($('#fbTitle'), state.title, 'Your title will appear here');
+  setText($('#fbDesc'), state.desc, 'Your meta description will appear here.');
+  setText($('#fbDomain'), domainOf(state.url).toUpperCase(), 'EXAMPLE.COM');
+  setText($('#liTitle'), state.title, 'Your title will appear here');
+  setText($('#liDomain'), domainOf(state.url), 'example.com');
+
+  renderImages();
+}
+
+/* ---------- sample / clear ---------- */
+var SAMPLE = {
+  title: 'seo-serp-preview — See your page before Google does',
+  desc: 'Check how your page looks in Google search results and on X, Facebook and LinkedIn before you publish. Free, no server, runs entirely in your browser.',
+  url: 'https://d1yak0.github.io/seo-serp-preview/',
+  site: 'D1YAK0',
+  cardType: 'summary_large_image',
+  ogUrl: 'https://picsum.photos/1200/630'
+};
+function loadSample() {
+  $('#titleInput').value = SAMPLE.title;
+  $('#descInput').value = SAMPLE.desc;
+  $('#urlInput').value = SAMPLE.url;
+  $('#siteInput').value = SAMPLE.site;
+  $('#cardSelect').value = SAMPLE.cardType;
+  $('#ogUrlInput').value = SAMPLE.ogUrl;
+  $('#ogFileInput').value = '';
+  renderAll();
+  refreshOgFromUrl();
+}
+function clearAll() {
+  $('#titleInput').value = '';
+  $('#descInput').value = '';
+  $('#urlInput').value = '';
+  $('#siteInput').value = '';
+  $('#cardSelect').value = 'summary_large_image';
+  $('#ogUrlInput').value = '';
+  $('#ogFileInput').value = '';
+  state.ogSrc = ''; state.ogWidth = 0; state.ogHeight = 0; state.ogOk = false; state.ogError = false;
+  setOgStatus('mut', 'No OG image set yet. Recommended size is <strong>1200 × 630</strong> (1.91:1).');
+  renderAll();
+}
+
+/* ---------- wiring ---------- */
+['titleInput', 'descInput', 'urlInput', 'siteInput'].forEach(function (id) {
+  document.getElementById(id).addEventListener('input', renderAll);
+});
+$('#cardSelect').addEventListener('change', renderAll);
+var ogUrlTimer = null;
+$('#ogUrlInput').addEventListener('input', function () {
+  clearTimeout(ogUrlTimer);
+  ogUrlTimer = setTimeout(refreshOgFromUrl, 400);
+});
+$('#ogFileInput').addEventListener('change', function (e) {
+  var file = e.target.files && e.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    state.ogSrc = reader.result;
+    $('#ogUrlInput').value = '';
+    checkOgImage(state.ogSrc).then(applyOgResult);
+  };
+  reader.readAsDataURL(file);
+});
+$('#sampleBtn').addEventListener('click', loadSample);
+$('#clearBtn').addEventListener('click', clearAll);
+
+function setTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  $('#themeBtn').textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  try { localStorage.setItem('sp-theme', theme); } catch (e) { /* ignore */ }
+}
+$('#themeBtn').addEventListener('click', function () {
+  setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+});
+(function initTheme() {
+  var saved = null;
+  try { saved = localStorage.getItem('sp-theme'); } catch (e) { /* ignore */ }
+  setTheme(saved === 'dark' || saved === 'light' ? saved : 'light');
+})();
+
+renderAll();
+
+/* Public API (used by the test runner). */
+window.SerpPreview = {
+  version: '1.0.0',
+  truncateToPx: truncateToPx,
+  measureWidth: measureWidth,
+  checkOgImage: checkOgImage,
+  ogVerdict: ogVerdict,
+  googleUrlDisplay: googleUrlDisplay,
+  domainOf: domainOf,
+  loadSample: loadSample,
+  clearAll: clearAll,
+  getState: function () { return state; },
+  limits: { title: TITLE_LIMIT, desc: DESC_LIMIT, ogWidth: OG_W, ogHeight: OG_H }
+};
+})();
+</script>
+</body>
+</html>

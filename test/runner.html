@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>RUNNING</title></head>
+<body>
+<iframe id="fr" src="/index.html" style="width:1200px;height:900px"></iframe>
+<pre id="out">RUNNING</pre>
+<script>
+(function () {
+  var results = [];
+  function t(name, ok, detail) {
+    results.push((ok ? 'PASS' : 'FAIL') + ' ' + name + (detail ? ' — ' + detail : ''));
+  }
+  function eq(a, b) { return a === b; }
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function setInput(doc, id, value) {
+    var el = doc.getElementById(id);
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function click(doc, id) { doc.getElementById(id).click(); }
+
+  async function run() {
+    var fr = document.getElementById('fr');
+    await new Promise(function (res) {
+      if (fr.contentDocument && fr.contentDocument.readyState === 'complete') res();
+      else fr.onload = res;
+    });
+    await sleep(300);
+    var win = fr.contentWindow, doc = fr.contentDocument;
+    var SP = win.SerpPreview;
+    t('API exposed', !!SP && SP.version === '1.0.0');
+    t('favicon link is logo.svg',
+      (doc.querySelector('link[rel="icon"]') || {}).getAttribute &&
+      doc.querySelector('link[rel="icon"]').getAttribute('href') === 'logo.svg');
+    t('limits are 60/160/1200x630',
+      SP.limits.title === 60 && SP.limits.desc === 160 &&
+      SP.limits.ogWidth === 1200 && SP.limits.ogHeight === 630);
+
+    /* ---- 1. truncation at exact limits ---- */
+    var short = 'Short title';
+    var r1 = SP.truncateToPx(short, 600, '20px Arial, sans-serif');
+    t('short title not truncated', !r1.truncated && r1.text === short);
+    var wide = 'W'.repeat(60);
+    var r2 = SP.truncateToPx(wide, 600, '20px Arial, sans-serif');
+    t('60 wide Ws truncated with ellipsis', r2.truncated && r2.text.slice(-1) === '…',
+      'width=' + SP.measureWidth(wide, '20px Arial, sans-serif').toFixed(0) + 'px');
+    t('truncated title fits 600px',
+      SP.measureWidth(r2.text, '20px Arial, sans-serif') <= 600);
+    var longTitle = 'A very long page title that keeps going and going and going with many words about SEO and previews and search results and social cards';
+    var r3 = SP.truncateToPx(longTitle, 600, '20px Arial, sans-serif');
+    t('long title truncated', r3.truncated && r3.text.slice(-1) === '…');
+    var r4 = SP.truncateToPx(longTitle, 340, '18px Arial, sans-serif');
+    t('mobile truncation shorter than desktop', r4.text.length < r3.text.length,
+      'mobile=' + r4.text.length + ' desktop=' + r3.text.length);
+
+    /* ---- 2. live preview truncation in the DOM ---- */
+    setInput(doc, 'titleInput', longTitle);
+    await sleep(150);
+    var gTitle = doc.getElementById('gTitleD').textContent;
+    t('desktop Google title ends with ellipsis', gTitle.slice(-1) === '…', gTitle.slice(-12));
+    var gTitleM = doc.getElementById('gTitleM').textContent;
+    t('mobile Google title shorter than desktop', gTitleM.length < gTitle.length,
+      'mobile=' + gTitleM.length + ' desktop=' + gTitle.length);
+
+    /* ---- 3. counters ---- */
+    setInput(doc, 'titleInput', 'x'.repeat(61));
+    await sleep(100);
+    t('61-char title counter is bad + warns',
+      doc.getElementById('titleCounter').className.indexOf('bad') !== -1 &&
+      doc.getElementById('titleCounter').textContent.indexOf('too long') !== -1,
+      doc.getElementById('titleCounter').textContent);
+    setInput(doc, 'descInput', 'y'.repeat(161));
+    await sleep(100);
+    t('161-char desc counter is bad + warns',
+      doc.getElementById('descCounter').className.indexOf('bad') !== -1);
+    setInput(doc, 'titleInput', 'x'.repeat(60));
+    await sleep(100);
+    t('60-char title counter is ok (at limit)',
+      doc.getElementById('titleCounter').className.indexOf('ok') !== -1 ||
+      doc.getElementById('titleCounter').className.indexOf('warn') !== -1);
+    setInput(doc, 'titleInput', 'x'.repeat(51));
+    await sleep(100);
+    t('51-char title counter warns (near limit)',
+      doc.getElementById('titleCounter').className.indexOf('warn') !== -1);
+
+    /* ---- 4. OG image dimension detection ---- */
+    async function ogCheck(url) {
+      var r = await SP.checkOgImage(url);
+      return r;
+    }
+    var og1 = await ogCheck('/test/og-1200x630.png');
+    t('OG 1200x630 detected', og1.ok && og1.width === 1200 && og1.height === 630,
+      JSON.stringify(og1));
+    t('OG 1200x630 verdict perfect', SP.ogVerdict(1200, 630).cls === 'ok');
+    var og2 = await ogCheck('/test/og-800x600.png');
+    t('OG 800x600 detected', og2.ok && og2.width === 800 && og2.height === 600);
+    t('OG 800x600 verdict warns wrong shape', SP.ogVerdict(800, 600).cls === 'warn',
+      SP.ogVerdict(800, 600).msg);
+    var og3 = await ogCheck('/test/og-600x600.png');
+    t('OG 600x600 detected', og3.ok && og3.width === 600 && og3.height === 600);
+    t('OG 600x600 verdict warns', SP.ogVerdict(600, 600).cls === 'warn');
+    var og4 = await ogCheck('/test/og-400x209.png');
+    t('OG 400x209 detected', og4.ok && og4.width === 400 && og4.height === 209);
+    t('OG 400x209 verdict warns small-but-right-shape',
+      SP.ogVerdict(400, 209).cls === 'warn' &&
+      SP.ogVerdict(400, 209).msg.indexOf('smaller') !== -1,
+      SP.ogVerdict(400, 209).msg);
+    var og5 = await ogCheck('/test/does-not-exist.png');
+    t('OG missing image errors', og5.error === true && og5.ok === false);
+
+    /* OG status line in the UI */
+    setInput(doc, 'ogUrlInput', '/test/og-1200x630.png');
+    await sleep(900);
+    t('UI OG status ok for 1200x630',
+      doc.getElementById('ogStatus').className.indexOf('ok') !== -1 &&
+      doc.getElementById('ogStatus').textContent.indexOf('1200') !== -1,
+      doc.getElementById('ogStatus').textContent);
+    setInput(doc, 'ogUrlInput', '/test/og-800x600.png');
+    await sleep(900);
+    t('UI OG status warns for 800x600',
+      doc.getElementById('ogStatus').className.indexOf('warn') !== -1);
+    setInput(doc, 'ogUrlInput', '/test/does-not-exist.png');
+    await sleep(900);
+    t('UI OG status bad for missing image',
+      doc.getElementById('ogStatus').className.indexOf('bad') !== -1 &&
+      doc.getElementById('ogStatus').textContent.indexOf('Could not load') !== -1);
+
+    /* ---- 5. Persian / RTL ---- */
+    var faTitle = 'بهترین ابزار سئو برای پیش‌نمایش گوگل';
+    var faDesc = 'این ابزار نمایش می‌دهد که صفحه شما در نتایج گوگل و شبکه‌های اجتماعی چطور دیده می‌شود.';
+    setInput(doc, 'titleInput', faTitle);
+    setInput(doc, 'descInput', faDesc);
+    await sleep(150);
+    t('Persian title shown verbatim in Google preview',
+      doc.getElementById('gTitleD').textContent === faTitle);
+    t('Persian desc shown verbatim',
+      doc.getElementById('gDescD').textContent === faDesc);
+    t('Persian title has dir=auto',
+      doc.getElementById('gTitleD').getAttribute('dir') === 'auto');
+    t('Persian counter counts chars',
+      doc.getElementById('titleCounter').textContent.indexOf(String(faTitle.length)) === 0,
+      doc.getElementById('titleCounter').textContent);
+
+    /* ---- 6. empty inputs ---- */
+    click(doc, 'clearBtn');
+    await sleep(150);
+    t('clear empties title', doc.getElementById('titleInput').value === '');
+    t('clear shows placeholder title',
+      doc.getElementById('gTitleD').textContent === 'Your title will appear here');
+    t('clear resets counters to 0',
+      doc.getElementById('titleCounter').textContent.indexOf('0 / 60') === 0);
+    t('clear resets OG status',
+      doc.getElementById('ogStatus').className.indexOf('mut') !== -1);
+
+    /* ---- 7. very long inputs (500+ chars) ---- */
+    var huge = 'z'.repeat(600);
+    setInput(doc, 'titleInput', huge);
+    setInput(doc, 'descInput', huge);
+    await sleep(150);
+    t('600-char title does not break preview',
+      doc.getElementById('gTitleD').textContent.length > 0 &&
+      doc.getElementById('gTitleD').textContent.slice(-1) === '…');
+    t('600-char desc counter bad',
+      doc.getElementById('descCounter').className.indexOf('bad') !== -1);
+    t('600-char title counter bad',
+      doc.getElementById('titleCounter').textContent.indexOf('600 / 60') === 0);
+
+    /* ---- 8. special characters / HTML injection ---- */
+    var evil = '<scr' + 'ipt>alert(1)</scr' + 'ipt> & "quotes" <b>bold</b> <img src=x onerror=alert(2)>';
+    var scriptsBefore = doc.querySelectorAll('script').length;
+    setInput(doc, 'titleInput', evil);
+    setInput(doc, 'descInput', evil);
+    await sleep(150);
+    t('no new script elements injected',
+      doc.querySelectorAll('script').length === scriptsBefore,
+      'before=' + scriptsBefore + ' after=' + doc.querySelectorAll('script').length);
+    t('evil title shown as literal text',
+      doc.getElementById('gTitleD').textContent.indexOf('<script>') !== -1);
+    t('preview innerHTML has no raw script tag',
+      doc.getElementById('previewCard').innerHTML.indexOf('<script>alert') === -1);
+    t('no img onerror executed (no extra imgs in preview)',
+      doc.getElementById('previewCard').querySelectorAll('img').length <= 3);
+
+    /* ---- 9. mobile vs desktop widths ---- */
+    var dw = doc.querySelector('.g-result.desktop').getBoundingClientRect().width;
+    var mw = doc.querySelector('.g-result.mobile').getBoundingClientRect().width;
+    t('desktop Google result wider than mobile',
+      dw > mw, 'desktop=' + dw.toFixed(0) + ' mobile=' + mw.toFixed(0));
+
+    /* ---- 10. sample / clear buttons ---- */
+    click(doc, 'sampleBtn');
+    await sleep(1200);
+    t('sample fills title',
+      doc.getElementById('titleInput').value.indexOf('seo-serp-preview') === 0);
+    t('sample fills URL',
+      doc.getElementById('urlInput').value === 'https://d1yak0.github.io/seo-serp-preview/');
+    t('sample preview title matches input',
+      doc.getElementById('gTitleD').textContent === doc.getElementById('titleInput').value);
+    t('sample URL display shows domain + path',
+      doc.getElementById('gUrlD').textContent.indexOf('d1yak0.github.io') === 0,
+      doc.getElementById('gUrlD').textContent);
+    t('sample site name shown',
+      doc.getElementById('gSiteD').textContent === 'D1YAK0');
+    t('sample favicon letter is D',
+      doc.getElementById('gFavD').textContent === 'D');
+
+    /* ---- 11. Twitter card type switch ---- */
+    var sel = doc.getElementById('cardSelect');
+    sel.value = 'summary';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(100);
+    t('summary card adds summary class',
+      doc.getElementById('xCard').classList.contains('summary'));
+    sel.value = 'summary_large_image';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(100);
+    t('large card removes summary class',
+      !doc.getElementById('xCard').classList.contains('summary'));
+
+    /* ---- 12. URL helpers ---- */
+    t('googleUrlDisplay strips www and joins path',
+      SP.googleUrlDisplay('https://www.example.com/blog/my-post/') === 'example.com › blog › my-post');
+    t('googleUrlDisplay long path truncates',
+      SP.googleUrlDisplay('https://example.com/a/b/c/d/e').indexOf('…') !== -1);
+    t('domainOf works', SP.domainOf('https://www.example.com/x') === 'example.com');
+    t('domainOf empty is example.com', SP.domainOf('') === 'example.com');
+
+    /* ---- 13. theme toggle ---- */
+    var before = doc.documentElement.getAttribute('data-theme');
+    click(doc, 'themeBtn');
+    await sleep(100);
+    t('theme toggle switches theme',
+      doc.documentElement.getAttribute('data-theme') !== before);
+
+    var passed = results.filter(function (r) { return r.indexOf('PASS') === 0; }).length;
+    var failed = results.filter(function (r) { return r.indexOf('FAIL') === 0; }).length;
+    document.getElementById('out').textContent =
+      'TOTAL ' + results.length + ' | PASS ' + passed + ' | FAIL ' + failed + '\n' + results.join('\n');
+    document.title = 'DONE';
+  }
+  run().catch(function (e) {
+    document.getElementById('out').textContent = 'RUNNER ERROR: ' + (e && e.stack || e);
+    document.title = 'DONE';
+  });
+})();
+</script>
+</body>
+</html>
